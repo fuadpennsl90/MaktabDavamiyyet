@@ -410,7 +410,8 @@ body.camfull{overflow:hidden}
               <div class="sbox"><b id="vUni">0</b></div></div>
           </div>
           <button class="btn ok" id="save"><svg class="ic"><use href="#i-save"/></svg>Qeyd et</button>
-          <p class="note" id="calHint" style="margin:0 0 10px;color:#b45309;font-weight:700">⚠️ Forma hələ öyrədilməyib: sistem sinfin əksəriyyətinin geyimini forma sayır. Səhv varsa qutulara toxunub düzəldin və aşağıdakı 🎯 düyməsini basın.</p>
+          <p class="note" id="calHint" style="margin:0 0 10px;color:#b45309;font-weight:700">⚠️ Forma hələ öyrədilməyib: geyimlər şəkildəki qruplara bölünür və seçdiyiniz forma dəstinin rənglərinə ən yaxın qrup yaşıl sayılır. Səhv görünürsə ⇄ ilə tərsinə çevirin, sonra 🎯 ilə öyrədin.</p>
+          <button class="btn sec" id="invBtn">⇄ Yaşıl / qırmızını tərsinə çevir</button>
           <button class="btn sec" id="calBtn">🎯 Formanı öyrət</button>
           <button class="btn sec" id="retake"><svg class="ic"><use href="#i-refresh"/></svg>Yenidən çək</button>
           <p class="note"><b>Forma səhv tanınırsa:</b><br>1. Şəkildəki qutulara toxunun: formalı şagird yaşıl ✓, formasız şagird qırmızı ✗ olsun.<br>2. <b>🎯 Formanı öyrət</b> düyməsinə basın.<br>Bundan sonra sistem sizin məktəbin formasını tanıyacaq. Artıq qutunu silmək üçün ona, tapılmayan şagird üçün isə onun yerinə uzun basın (əlavə olunur). Yaşıl ✓ formada, qırmızı ✗ formada deyil. Səhv göstərilibsə, şəkildəki qutuya toxunaraq düzəldin. Şəkil heç bir yerə göndərilmir, yalnız rəqəmlər qeyd olunur.</p>
@@ -975,10 +976,29 @@ const chamfer = (f, g) => { let s1 = 0, s2 = 0; f.forEach(p => s1 += p.w * Math.
 const near = (f, list) => Math.min(...list.map(g => chamfer(f, g)));
 const calOK = () => cfg.cal && cfg.cal.v === 2 && cfg.cal.up && cfg.cal.up.length;
 const hexToRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+/* ---- FORMA: dəri piksellərini at, şəkildəki geyim qruplarını tap ---- */
+function noSkin(d) {
+  const o = [];
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2], cb = 128 - .168736 * r - .331264 * g + .5 * b, cr = 128 + .5 * r - .418688 * g - .081312 * b;
+    if (!(cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173 && r > g && r > b)) o.push(r, g, b, 255);
+  }
+  return o.length >= d.length * 0.35 ? Uint8ClampedArray.from(o) : d;
+}
+function groupPersons(P, T) {
+  T = T || 8; let G = P.map(p => [p]);
+  const dist = (A, B) => { let s = 0; A.forEach(a => B.forEach(b => s += chamfer(a.f.c, b.f.c))); return s / (A.length * B.length); };
+  for (;;) {
+    let bi = -1, bj = -1, bd = 1e9;
+    for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) { const v = dist(G[i], G[j]); if (v < bd) { bd = v; bi = i; bj = j; } }
+    if (bd > T || bi < 0) break; G[bi] = G[bi].concat(G[bj]); G.splice(bj, 1);
+  }
+  return G.map(m => ({ m, pal: m.reduce((s, p) => s + p.f.share, 0) / m.length })).sort((a, b) => b.m.length - a.m.length);
+}
 async function analyze(src, w, h, maxSide) {
   let c;
   try {
-    const k = Math.min(1, (maxSide || 1280) / Math.max(w, h)); c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const k = Math.min(1, (maxSide || 1920) / Math.max(w, h)); c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
   } catch (e) { $("msg").innerHTML = '<span class="err">Şəkil oxunmadı. Yenidən cəhd edin.</span>'; return; }
   try { await ensureModel(); if (lastLiveN < 4) { const d = await bestRot(c); if (d) c = rotCanvas(c, d, 0); } } catch (_) {}
@@ -992,22 +1012,32 @@ async function analyze(src, w, h, maxSide) {
     }
   }
 }
+/* ---- SAYMA: tile-lər + kəsilmiş qutuların atılması + vahid NMS (sintetik sınaqda ölçülüb) ---- */
+function iouBox(A, B) {
+  const ix = Math.max(0, Math.min(A[0] + A[2], B[0] + B[2]) - Math.max(A[0], B[0])), iy = Math.max(0, Math.min(A[1] + A[3], B[1] + B[3]) - Math.max(A[1], B[1])), I = ix * iy;
+  return I / (A[2] * A[3] + B[2] * B[3] - I + 1e-9);
+}
+function mergeDets(list, thr) {
+  list = list.slice().sort((a, b) => b.score - a.score); const keep = [];
+  for (const p of list) if (!keep.some(k => iouBox(p.bbox, k.bbox) > (thr || 0.5))) keep.push(p);
+  return keep;
+}
 async function detectAll(base, w, h) {
-  const yo = model.kind === "yolox", tmin = yo ? 0.45 : 0.3, out = [], add = (arr, ox, oy, k, mn) => arr.forEach(p => { if (p.class === "person" && p.score >= mn) { const [x, y, bw, bh] = p.bbox; out.push({ bbox: [x / k + ox, y / k + oy, bw / k, bh / k], score: p.score }); } });
-  add(await model.detect(base, 100, 0.3), 0, 0, 1, 0.3);
-  const cols = w >= h ? 3 : 2, rows = w >= h ? 2 : 3, ov = 0.25, k = yo ? 1 : 1.6, tw = Math.round(w / cols * (1 + ov)), th = Math.round(h / rows * (1 + ov));
+  const yo = model.kind === "yolox", TMIN = 0.30, OV = 0.40, EDGE = 0.012, out = [];
+  (await model.detect(base, 100, TMIN)).forEach(p => { if (p.class === "person" && p.score >= TMIN) out.push({ bbox: p.bbox.slice(), score: p.score }); });
+  const cols = w >= h ? 3 : 2, rows = w >= h ? 2 : 3, k = yo ? 1 : 1.6, tw = Math.round(w / cols * (1 + OV)), th = Math.round(h / rows * (1 + OV));
   const t = document.createElement("canvas"); t.width = Math.round(tw * k); t.height = Math.round(th * k); const tx = t.getContext("2d");
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const x0 = Math.min(Math.max(0, Math.round(c * w / cols - w / cols * ov / 2)), w - tw), y0 = Math.min(Math.max(0, Math.round(r * h / rows - h / rows * ov / 2)), h - th);
-    $("msg").textContent = `Sayılır... (${r * cols + c + 1}/${rows * cols})`; tx.drawImage(base, x0, y0, tw, th, 0, 0, t.width, t.height); add(await model.detect(t, 100, tmin), x0, y0, k, tmin);
+    const x0 = Math.min(Math.max(0, Math.round(c * w / cols - w / cols * OV / 2)), w - tw), y0 = Math.min(Math.max(0, Math.round(r * h / rows - h / rows * OV / 2)), h - th), m = EDGE * Math.max(tw, th);
+    $("msg").textContent = `Sayılır... (${r * cols + c + 1}/${rows * cols})`; tx.drawImage(base, x0, y0, tw, th, 0, 0, t.width, t.height);
+    (await model.detect(t, 100, TMIN)).forEach(p => {
+      if (p.class !== "person" || p.score < TMIN) return;
+      const [x, y, bw, bh] = p.bbox.map(v => v / k);
+      if ((x <= m && x0 > 0) || (y <= m && y0 > 0) || (x + bw >= tw - m && x0 + tw < w) || (y + bh >= th - m && y0 + th < h)) return; /* tile sərhədi ilə kəsilmiş adam: qonşu tile-də tam görünür */
+      out.push({ bbox: [x + x0, y + y0, bw, bh], score: p.score });
+    });
   }
-  out.sort((a, b) => b.score - a.score); const keep = [], ar = q => q[2] * q[3];
-  for (const p of out) {
-    const dup = keep.some(kp => { const A = p.bbox, B = kp.bbox, ix = Math.max(0, Math.min(A[0] + A[2], B[0] + B[2]) - Math.max(A[0], B[0])), iy = Math.max(0, Math.min(A[1] + A[3], B[1] + B[3]) - Math.max(A[1], B[1])), I = ix * iy;
-      const iou = I / (ar(A) + ar(B) - I), cont = I / Math.min(ar(A), ar(B)), ratio = Math.max(ar(A), ar(B)) / Math.min(ar(A), ar(B)); return iou > 0.4 || (cont > 0.7 && ratio <= 2.5); });
-    if (!dup) keep.push(p);
-  }
-  return keep.filter(p => p.bbox[2] * p.bbox[3] >= 0.002 * w * h && p.bbox[3] / p.bbox[2] <= 5 && p.bbox[3] / p.bbox[2] >= 0.5);
+  return mergeDets(out, 0.5).filter(p => p.bbox[2] * p.bbox[3] >= 0.0004 * w * h && p.bbox[3] / p.bbox[2] <= 5 && p.bbox[3] / p.bbox[2] >= 0.5);
 }
 async function analyzeInner(src, w, h) {
   $("msg").textContent = "Sayılır...";
@@ -1017,20 +1047,19 @@ async function analyzeInner(src, w, h) {
   stopCam(); camFull(false); $("video").classList.add("hidden"); $("zbar").classList.add("hidden"); $("video").style.transform = "";
   const keep = await detectAll(base, w, h);
   const set = SETS[cfg.set] || SETS.goy, thr = (+cfg.thr || 40) / 100, upL = set.up.map(hexLab), thrD = 11.5 - (+cfg.thr || 40) * 0.075, cal = calOK() ? cfg.cal : null;
-  let auto = null;
-  const classify = f => cal ? (() => { const dp = near(f.c, cal.up), dn = cal.neg && cal.neg.length ? near(f.c, cal.neg) : Infinity; return dp <= thrD && dp <= dn; })() : auto ? chamfer(f.c, auto.c) <= auto.T : f.share >= thr;
+  const classify = f => cal ? (() => { const dp = near(f.c, cal.up), dn = cal.neg && cal.neg.length ? near(f.c, cal.neg) : Infinity; return dp <= thrD && dp <= dn; })() : f.share >= thr;
   const make = (x, y, bw, bh) => {
     const standing = bh / bw > 2.0 && y + bh < h * 0.97;
     const d = region(bx, x, y, bw, bh, standing ? 0.2 : 0.25, standing ? 0.8 : 0.75, standing ? 0.2 : 0.28, standing ? 0.5 : 0.62, w, h);
-    const f = { c: clusters(d), share: share(d, upL) };
+    const d2 = noSkin(d), f = { c: clusters(d2), share: share(d2, upL) };
     return { x, y, bw, bh, u: classify(f), f };
   };
   const persons = keep.map(p => make(p.bbox[0], p.bbox[1], p.bbox[2], p.bbox[3]));
-  if (!cal && persons.length >= 3) {
-    const n = persons.length, D = persons.map(a => persons.map(b => chamfer(a.f.c, b.f.c))), md = a => { a = a.slice().sort((x, y) => x - y); return a[a.length >> 1]; };
-    let m = 0, bm = 1e9; for (let i = 0; i < n; i++) { const v = md(D[i].filter((_, j) => j !== i)); if (v < bm) { bm = v; m = i; } }
-    const T = Math.max(6.5, 1.6 * md(D[m].filter((_, j) => j !== m))); auto = { c: persons[m].f.c, T };
-    persons.forEach(p => { p.u = chamfer(p.f.c, auto.c) <= T; });
+  if (!cal && persons.length >= 4) {
+    /* Şəkildəki oxşar geyimlər qruplaşdırılır; qrupun hansı olduğunu seçilmiş forma dəstinin rəngləri müəyyən edir (çoxluq qaydası yox) */
+    const gs = groupPersons(persons), best = Math.max(...gs.map(g => g.pal));
+    const uni = best >= 0.25 ? gs.filter(g => g.pal >= Math.max(0.25, 0.6 * best)) : [gs[0]];
+    persons.forEach(p => p.u = false); uni.forEach(g => g.m.forEach(p => p.u = true));
   }
   shot = { base, bx, persons, w, h, make };
   calcSt();
@@ -1058,7 +1087,7 @@ $("canvas").onpointercancel = $("canvas").onpointerleave = () => { if (lp) { cle
 function showResult() { $("capBtns").classList.add("hidden"); $("resBox").classList.remove("hidden"); updateUI(); setTimeout(() => $("resBox").scrollIntoView({ behavior: "smooth", block: "start" }), 120); }
 function updateUI() {
   $("calHint").classList.toggle("hidden", !!calOK());
-  $("calBtn").classList.toggle("hidden", !(shot && shot.persons.length));
+  $("calBtn").classList.toggle("hidden", !(shot && shot.persons.length)); $("invBtn").classList.toggle("hidden", !(shot && shot.persons.length));
   const ap = pct(st.present, cur.r), up = pct(st.uni, st.present);
   $("vPresent").textContent = st.present; $("vUni").textContent = st.uni;
   $("rPct").textContent = fmt(ap); $("rUPct").textContent = fmt(up);
@@ -1093,6 +1122,7 @@ async function loadRecords() {
 /* ---------- AYARLAR ---------- */
 const saveCfg = () => LS.set("cfg_" + session.user.id, cfg);
 $("uGrid").onclick = e => { const b = e.target.closest(".ucard"); if (!b) return; cfg.set = b.dataset.u; saveCfg(); buzz(); renderU(); toast("Forma dəsti: " + SETS[cfg.set].name); };
+$("invBtn").onclick = () => { if (!shot) return; shot.persons.forEach(p => p.u = !p.u); buzz(); calcSt(); render(); updateUI(); };
 $("calBtn").onclick = () => {
   const all = (shot ? shot.persons : []).filter(p => p.f && p.f.c), pos = all.filter(p => p.u), neg = all.filter(p => !p.u);
   if (!pos.length) return toast("Əvvəl düzgün formalı şagirdləri yaşıl edin");
