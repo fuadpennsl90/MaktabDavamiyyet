@@ -296,6 +296,7 @@ body.camfull{overflow:hidden}
 #work.full .err{color:#fecdd3}
 #work.full #capBtns{position:fixed;z-index:102;left:0;right:0;bottom:0;padding:12px 18px calc(16px + var(--sab));background:linear-gradient(transparent,rgba(0,0,0,.6))}
 #work.full #capBtns .btn{margin:0}
+.stat .sbtn{width:36px;height:36px;font-size:22px;border-radius:12px}.stat .sbox{gap:6px}.stat .sbox b{min-width:26px;font-size:24px}
 #live{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:2!important;pointer-events:none;background:transparent!important}
 .zbar{display:flex;align-items:center;gap:10px;margin-top:12px}.zbar input{flex:1}
 #stage{touch-action:pan-y}
@@ -374,9 +375,7 @@ body.camfull{overflow:hidden}
         </div>
         <button class="btn sec" id="helpHome" style="margin:0 0 16px">📖 İstifadə təlimatı</button>
         <details class="card" id="setBox"><summary>⚙ Tənzimləmələr</summary>
-          <div class="sub"><h2>Forma nümunəsi</h2><p class="hint" id="calSt"></p><button class="btn sec" id="calReset" style="margin-top:0">Nümunəni sıfırla</button></div>
-          <div class="sub"><label for="tol" style="margin-top:0">Uyğunluq həddi: <span id="tolVal">40</span>%</label><input id="tol" type="range" min="20" max="70" value="40">
-            <p class="hint">Forması düzgün olan şagird qırmızı çıxırsa həddi azaldın, uyğun olmayan yaşıl çıxırsa artırın.</p></div>
+          
           <div class="sub"><h2>Siniflərim</h2><p class="hint">Şagird sayını dəyişə və ya sinfi silə bilərsiniz</p><div id="setCls"></div></div>
         </details>
       </div>
@@ -393,7 +392,7 @@ body.camfull{overflow:hidden}
           </div>
           <div class="zbar hidden" id="zbar"><button class="sbtn" id="zRot" aria-label="Döndər">↻</button><button class="sbtn" id="zOut" aria-label="Uzaqlaş">−</button><input type="range" id="zoom" min="1" max="4" step="0.1" value="1"><button class="sbtn" id="zIn" aria-label="Yaxınlaş">+</button><b id="zVal" style="min-width:42px;text-align:right">1×</b></div>
           <div id="liveCnt" class="hint" style="margin:8px 2px 0;font-weight:700"></div>
-          <div id="panoBar"><button class="pbtn" id="camSw" aria-label="Kamera">📷 Kamera</button><button class="pbtn" id="panoTog">↔ Sinfi süpür</button><span id="panoCnt"></span></div>
+          <div id="panoBar"><button class="pbtn" id="camSw" aria-label="Kamera">📷 Kamera</button><span id="panoCnt"></span></div>
           <div id="msg"></div>
           <p class="hint" id="camTip" style="margin:10px 2px 0">💡 Telefonu üfüqi (yan) tutun və sinfi arxa küncdən çəkin, beləcə hamı sığır.</p>
           <div id="capBtns">
@@ -410,10 +409,8 @@ body.camfull{overflow:hidden}
               <div class="sbox"><b id="vUni">0</b></div></div>
           </div>
           <button class="btn ok" id="save"><svg class="ic"><use href="#i-save"/></svg>Qeyd et</button>
-          <p class="note" id="calHint" style="margin:0 0 10px;color:#b45309;font-weight:700">⚠️ Forma hələ öyrədilməyib: sistem sinfin əksəriyyətinin geyimini forma sayır. Səhv varsa qutulara toxunub düzəldin və aşağıdakı 🎯 düyməsini basın.</p>
-          <button class="btn sec" id="calBtn">🎯 Formanı öyrət</button>
           <button class="btn sec" id="retake"><svg class="ic"><use href="#i-refresh"/></svg>Yenidən çək</button>
-          <p class="note"><b>Forma səhv tanınırsa:</b><br>1. Şəkildəki qutulara toxunun: formalı şagird yaşıl ✓, formasız şagird qırmızı ✗ olsun.<br>2. <b>🎯 Formanı öyrət</b> düyməsinə basın.<br>Bundan sonra sistem sizin məktəbin formasını tanıyacaq. Artıq qutunu silmək üçün ona, tapılmayan şagird üçün isə onun yerinə uzun basın (əlavə olunur). Yaşıl ✓ formada, qırmızı ✗ formada deyil. Səhv göstərilibsə, şəkildəki qutuya toxunaraq düzəldin. Şəkil heç bir yerə göndərilmir, yalnız rəqəmlər qeyd olunur.</p>
+          <p class="note">Nəticə avtomatik hesablanır və məktəb tərəfindən dəyişdirilə bilməz. Yaşıl ✓ formada, qırmızı ✗ formada deyil. Səhv göstərilibsə, şəkildəki qutuya toxunaraq düzəldin. Şəkil heç bir yerə göndərilmir, yalnız rəqəmlər qeyd olunur.</p>
         </div>
       </div>
     </section>
@@ -545,7 +542,7 @@ const $ = id => document.getElementById(id);
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 let session = null, profile = null, model = null, stream = null;
 let records = [], classes = [], cur = null, slot = "10:00", shot = null, st = { present: 0, uni: 0 };
-let cfg = { set: "goy", thr: 40 }; let acc = [], ex = { u: 0, n: 0 };
+let cfg = { set: "goy", thr: 40 }; let acc = [], ex = { u: 0, n: 0 }, adj = { p: 0, u: 0 };
 let adminData = [], adminNames = [];
 
 const today = () => new Date().toLocaleDateString("sv-SE");
@@ -627,7 +624,7 @@ async function enter() {
     $("directorView").classList.remove("hidden"); $("dirNav").classList.remove("hidden");
     $("todayDate").textContent = azl(today()) + ", " + azw(today());
     cfg = { set: "goy", thr: 40, ...LS.get("cfg_" + session.user.id, {}) }; if (!SETS[cfg.set]) cfg.set = "goy"; cfg.thr = +cfg.thr || 40; classes = LS.get("cls_" + session.user.id, []);
-    renderU(); $("tol").value = cfg.thr; $("tolVal").textContent = cfg.thr;
+    cfg.thr = 40; delete cfg.cal; renderU();
     const h = new Date().getHours() + new Date().getMinutes() / 60; slot = h < 11.5 ? "10:00" : "13:00";
     renderPick(); renderSet(); loadRecords();
     $("dFrom").value = today().slice(0, 8) + "01"; $("dTo").value = today(); $("jDate").value = today(); $("jDate").max = today();
@@ -670,7 +667,7 @@ $("cgrid").onclick = e => {
 };
 
 function startClass(c) {
-  cur = c; camRot = 0; shot = null; acc = []; if (sweep) { clearInterval(sweep.timer); sweep = null; } sweepUI(); ex = { u: 0, n: 0 }; st = { present: 0, uni: 0 };
+  cur = c; camRot = 0; shot = null; acc = []; adj = { p: 0, u: 0 }; if (sweep) { clearInterval(sweep.timer); sweep = null; } sweepUI(); ex = { u: 0, n: 0 }; st = { present: 0, uni: 0 };
   $("curCls").textContent = c.n; $("curSlot").textContent = slot;
   $("pick").classList.add("hidden"); $("work").classList.remove("hidden"); $("dirNav").classList.add("hidden");
   $("stage").classList.remove("hidden"); $("capBtns").classList.remove("hidden"); $("resBox").classList.add("hidden");
@@ -838,7 +835,7 @@ function startLive() {
   }, 2000);
 }
 function stopCam() { stopLive(); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
-$("retake").onclick = () => { ex = { u: 0, n: 0 }; $("resBox").classList.add("hidden"); $("capBtns").classList.remove("hidden"); $("stage").classList.remove("hidden"); $("canvas").classList.add("hidden"); $("msg").textContent = ""; startCam(); };
+$("retake").onclick = () => { ex = { u: 0, n: 0 }; adj = { p: 0, u: 0 }; $("resBox").classList.add("hidden"); $("capBtns").classList.remove("hidden"); $("stage").classList.remove("hidden"); $("canvas").classList.add("hidden"); $("msg").textContent = ""; startCam(); };
 /* ---------- PANORAMA ---------- */
 function grayOf(c, W) { const k = W / c.width, o = document.createElement("canvas"); o.width = W; o.height = Math.round(c.height * k); const x = o.getContext("2d", { willReadFrequently: true }); x.drawImage(c, 0, 0, o.width, o.height);
   const d = x.getImageData(0, 0, o.width, o.height).data, g = new Float32Array(o.width * o.height); for (let i = 0; i < g.length; i++) g[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]; return { g, w: o.width, h: o.height, k }; }
@@ -873,10 +870,7 @@ function stitch(fr) {
   return { canvas: out, scores: sc, offsets: off };
 }
 let sweep = null, camIdx = -1;
-function sweepUI() {
-  const on = !!sweep; $("panoTog").textContent = on ? `■ Dayandır (${sweep.frames.length} kadr)` : "↔ Sinfi süpür"; $("panoTog").classList.toggle("rec", on);
-  $("panoCnt").textContent = on ? "Telefonu yavaş-yavaş yana çevirin" : "";
-}
+function sweepUI() {}
 function pickFrames(fr) {
   const kept = [fr[0]]; let dir = 0;
   for (let i = 1; i < fr.length; i++) {
@@ -896,16 +890,14 @@ function startSweep() {
 }
 function endSweep() {
   if (!sweep) return; clearInterval(sweep.timer); const fr = sweep.frames; sweep = null; sweepUI();
-  $("msg").textContent = "Şəkillər birləşdirilir..."; $("panoTog").disabled = true;
+  $("msg").textContent = "Şəkillər birləşdirilir...";
   setTimeout(() => {
     let r = null, kept = [];
     try { kept = pickFrames(fr); if (kept.length >= 2) r = stitch(kept); } catch (e) { r = null; }
-    $("panoTog").disabled = false;
     if (!r || !r.canvas) { $("msg").innerHTML = '<span class="err">Birləşdirmək alınmadı. Telefonu daha yavaş və bərabər sürətlə yana çevirin, ya da adi "Şəkil çək" ilə çəkin.</span>'; startLive(); return; }
     $("msg").textContent = ""; analyze(r.canvas, r.canvas.width, r.canvas.height, 2400);
   }, 60);
 }
-$("panoTog").onclick = () => sweep ? endSweep() : startSweep();
 $("camSw").onclick = async () => {
   try {
     const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput" && !/front|user|ön/i.test(d.label));
@@ -929,7 +921,7 @@ function outfit(c) {
   const pa = `<path d="M36 80H104L108 146H80L70 100L60 146H32Z" fill="${c.low}" stroke="#0003" stroke-width="1"/>`;
   return `<svg viewBox="0 0 140 150" xmlns="http://www.w3.org/2000/svg">${sh}${ja}${pa}</svg>`;
 }
-function updCal() { const n = calOK() ? cfg.cal.up.length : 0; $("calSt").textContent = n ? `Forma ${n} nümunədən öyrənilib` : "Nümunə yoxdur, hazır dəstlər işləyir. Yoxlamadan sonra 🎯 düyməsi ilə öyrədin."; }
+function updCal() {}
 function renderU() {
   updCal();
   $("uGrid").innerHTML = Object.entries(SETS).map(([k, s]) => { const o = outfit(s.c);
@@ -973,7 +965,7 @@ function clusters(d) {
 const dEc = (a, b) => Math.hypot((a[0] - b[0]) * .8, a[1] - b[1], a[2] - b[2]);
 const chamfer = (f, g) => { let s1 = 0, s2 = 0; f.forEach(p => s1 += p.w * Math.min(...g.map(q => dEc(p.c, q.c)))); g.forEach(q => s2 += q.w * Math.min(...f.map(p => dEc(p.c, q.c)))); return (s1 + s2) / 2; };
 const near = (f, list) => Math.min(...list.map(g => chamfer(f, g)));
-const calOK = () => cfg.cal && cfg.cal.v === 2 && cfg.cal.up && cfg.cal.up.length;
+const calOK = () => false;
 const hexToRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 async function analyze(src, w, h, maxSide) {
   let c;
@@ -1055,32 +1047,26 @@ async function analyzeInner(src, w, h) {
   $("msg").textContent = persons.length ? "" : "Heç kim tapılmadı. Daha yaxşı işıqda və ya uzaqdan çəkib yenidən cəhd edin.";
   showResult();
 }
-function calcSt() { const cp = shot ? shot.persons : []; st = { present: acc.length + cp.length + ex.u + ex.n, uni: acc.filter(p => p.u).length + cp.filter(p => p.u).length + ex.u }; }
+function calcSt() {
+  const cp = shot ? shot.persons : [], R = cur && cur.r > 0 ? cur.r : 1e9, raw = acc.length + cp.length, rawU = acc.filter(p => p.u).length + cp.filter(p => p.u).length;
+  const base = Math.min(R, raw), present = Math.max(0, Math.min(R, base + adj.p)), uni = Math.max(0, Math.min(present, Math.min(rawU, base) + adj.u));
+  st = { present, uni, raw, rawU };
+}
 function render() {
   const cv = $("canvas"), ctx = cv.getContext("2d"); cv.width = shot.w; cv.height = shot.h; ctx.drawImage(shot.base, 0, 0);
   ctx.lineWidth = Math.max(4, shot.w / 220);
   const fs = Math.max(18, shot.w / 40); ctx.font = `800 ${fs}px sans-serif`;
   shot.persons.forEach(p => { const c = p.u ? "#22c55e" : "#ef4444"; ctx.strokeStyle = c; ctx.strokeRect(p.x, p.y, p.bw, p.bh); ctx.fillStyle = c; ctx.fillText(p.u ? "✓" : "✗", p.x + 6, p.y + fs + 4); });
 }
-let lp = null;
-const ptAt = e => { const cv = $("canvas"), r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * cv.width / r.width, py = (e.clientY - r.top) * cv.height / r.height;
-  return { px, py, hit: shot.persons.filter(p => px >= p.x && px <= p.x + p.bw && py >= p.y && py <= p.y + p.bh).sort((a, b) => a.bw * a.bh - b.bw * b.bh)[0] }; };
-const med = a => { a = a.slice().sort((x, y) => x - y); return a[a.length >> 1]; };
-$("canvas").onpointerdown = e => { if (!shot) return; const q = ptAt(e);
-  if (q.hit) lp = { hit: q.hit, t: setTimeout(() => { if (!lp) return; shot.persons = shot.persons.filter(p => p !== lp.hit); lp.done = 1; buzz(40); calcSt(); render(); updateUI(); }, 650) };
-  else lp = { t: setTimeout(() => { if (!lp) return; lp.done = 1; const L = shot.persons, bw = L.length ? med(L.map(p => p.bw)) : shot.w * 0.12, bh = L.length ? med(L.map(p => p.bh)) : bw * 1.5;
-    shot.persons.push(shot.make(Math.max(0, q.px - bw / 2), Math.max(0, q.py - bh / 2), bw, bh)); buzz(40); calcSt(); render(); updateUI(); }, 650) }; };
-$("canvas").onpointerup = () => { if (!lp) return; clearTimeout(lp.t); if (!lp.done && lp.hit) { lp.hit.u = !lp.hit.u; buzz(15); calcSt(); render(); updateUI(); } lp = null; };
-$("canvas").onpointercancel = $("canvas").onpointerleave = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+/* nəticəni əllə dəyişmək bağlıdır */
+
 function showResult() { $("capBtns").classList.add("hidden"); $("resBox").classList.remove("hidden"); updateUI(); setTimeout(() => $("resBox").scrollIntoView({ behavior: "smooth", block: "start" }), 120); }
 function updateUI() {
-  $("calHint").classList.toggle("hidden", !!calOK());
-  $("calBtn").classList.toggle("hidden", !(shot && shot.persons.length));
   const ap = pct(st.present, cur.r), up = pct(st.uni, st.present);
   $("vPresent").textContent = st.present; $("vUni").textContent = st.uni;
   $("rPct").textContent = fmt(ap); $("rUPct").textContent = fmt(up);
   $("ringA").style.setProperty("--p", Math.min(100, ap || 0)); $("ringU").style.setProperty("--p", Math.min(100, up || 0));
-  $("absTxt").textContent = `${cur.n} sinfi · siyahıda ${cur.r} şagird · qayıb ${Math.max(0, cur.r - st.present)}${acc.length ? " · əvvəlki şəkillərdən " + acc.length : ""}`;
+  $("absTxt").textContent = `${cur.n} sinfi · siyahıda ${cur.r} şagird · qayıb ${Math.max(0, cur.r - st.present)}` + (st.raw > cur.r ? ` · ⚠️ şəkildə ${st.raw} nəfər tapıldı, bu siyahıdan çoxdur: say ${cur.r}-ə endirildi. Təkrar və ya kənar şəxslər ola bilər, sinfi yenidən çəkin.` : "");
 }
 
 /* ---------- QEYD ET ---------- */
@@ -1110,15 +1096,7 @@ async function loadRecords() {
 /* ---------- AYARLAR ---------- */
 const saveCfg = () => LS.set("cfg_" + session.user.id, cfg);
 $("uGrid").onclick = e => { const b = e.target.closest(".ucard"); if (!b) return; cfg.set = b.dataset.u; saveCfg(); buzz(); renderU(); toast("Forma dəsti: " + SETS[cfg.set].name); };
-$("calBtn").onclick = () => {
-  const all = (shot ? shot.persons : []).filter(p => p.f && p.f.c), pos = all.filter(p => p.u), neg = all.filter(p => !p.u);
-  if (!pos.length) return toast("Əvvəl düzgün formalı şagirdləri yaşıl edin");
-  const o = cfg.cal && cfg.cal.v === 2 ? cfg.cal : { v: 2, up: [], neg: [] };
-  cfg.cal = { v: 2, up: o.up.concat(pos.map(p => p.f.c)).slice(-40), neg: (o.neg || []).concat(neg.map(p => p.f.c)).slice(-40) };
-  saveCfg(); updCal(); updateUI(); buzz(); toast(`Öyrənildi: ${pos.length} forma, ${neg.length} forma deyil ✔`);
-};
-$("calReset").onclick = () => { if (!confirm("Forma nümunəsi silinsin?")) return; delete cfg.cal; saveCfg(); updCal(); toast("Sıfırlandı"); };
-$("tol").oninput = () => { $("tolVal").textContent = $("tol").value; cfg.thr = +$("tol").value; saveCfg(); };
+
 function renderSet() {
   $("setCls").innerHTML = classes.map(c => `<div class="rec"><div class="badge">${esc(c.n)}</div>
     <div class="info"><b>${esc(c.n)}</b><small>şagird sayı</small></div>
@@ -1649,7 +1627,7 @@ const l=document.createElement("link");l.rel="manifest";l.href=URL.createObjectU
   const D=(t,b,o)=>`<details${o?" open":""}><summary>${t}</summary>${b}</details>`;
   const dir=[
    D("1. Sistemə giriş",`<ol><li>Saytı açın.</li><li>Məktəbinizə verilən <b>girişi</b> və <b>parolu</b> yazın.</li><li><b>Daxil ol</b> düyməsinə basın.</li></ol><div class="tip">Giriş və parolu bilmirsinizsə, regional təhsil idarəsinə müraciət edin.</div>`,1),
-   D("2. Vahid geyim yoxlaması",`<ol><li>Alt menyuda <b>Vahid Geyim Yoxlaması</b> bölməsini açın.</li><li>Yuxarıda saatı seçin: <b>10:00</b> və ya <b>13:00</b>.</li><li><b>Forma dəstini</b> seçin (məktəbinizin forması hansı rəngdədirsə). Bir dəfə seçmək kifayətdir.</li><li><b>+ Sinif əlavə et</b> ilə sinifi və siyahıdakı şagird sayını yazın (məs. 7a, 25). Bu da bir dəfə edilir.</li><li>Yoxlamaq istədiyiniz sinfə toxunun, kamera açılır. Sinfi şəkilə alın və <b>Şəkil çək</b> düyməsinə basın.</li><li>Forma səhv tanınırsa: şəkildəki qutulara toxunub formalı şagirdi yaşıl ✓, formasızı qırmızı ✗ edin, sonra <b>🎯 Formanı öyrət</b> düyməsinə basın.</li><li>Nəticədə yaşıl ✓ formada olan, qırmızı ✗ formada olmayan şagirddir. Səhv varsa, şəkildəki qutuya toxunub düzəldin.</li><li><b>Hamı bir kadra sığmırsa:</b> <b>↔ Sinfi süpür</b> düyməsinə basın, telefonu yavaş-yavaş yana (soldan sağa və ya sağdan sola) çevirin, sonra yenidən basın. Şəkillər avtomatik birləşir, heç kim iki dəfə sayılmır. <b>📷 Kamera</b> düyməsi ilə geniş bucaqlı kameraya keçə bilərsiniz.</li><li>Kamerada <b>+ / −</b> düymələri və ya slayder ilə yaxınlaşıb uzaqlaşa bilərsiniz (iki barmaqla da olur).</li><li>Kamerada yaşıl qutular və <b>"Kadrda təxminən N nəfər"</b> yazısı canlı görünür. Sayı siyahıdakı sayla müqayisə edib telefonu elə yerləşdirin ki, hamı kadra düşsün.</li><li>Hamı kameraya sığsın deyə telefonu <b>üfüqi (yan)</b> tutun və sinfi arxa küncdən çəkin. Artıq və ya səhv qutunu silmək üçün ona uzun basın.</li><li><b>Qeyd et</b> düyməsinə basın. Sinif yaşıl olur, yoxlama tamamdır.</li></ol><div class="tip">Şəkil heç yerə göndərilmir, yalnız rəqəmlər qeyd olunur. Yoxlama hər gün 10:00 və 13:00 üçün ayrıca edilir.</div>`),
+   D("2. Vahid geyim yoxlaması",`<ol><li>Alt menyuda <b>Vahid Geyim Yoxlaması</b> bölməsini açın.</li><li>Yuxarıda saatı seçin: <b>10:00</b> və ya <b>13:00</b>.</li><li><b>Forma dəstini</b> seçin (məktəbinizin forması hansı rəngdədirsə). Bir dəfə seçmək kifayətdir.</li><li><b>+ Sinif əlavə et</b> ilə sinifi və siyahıdakı şagird sayını yazın (məs. 7a, 25). Bu da bir dəfə edilir.</li><li>Yoxlamaq istədiyiniz sinfə toxunun, kamera açılır. Sinfi şəkilə alın və <b>Şəkil çək</b> düyməsinə basın.</li><li>Nəticədə yaşıl ✓ formada olan, qırmızı ✗ formada olmayan şagirddir. Səhv varsa, şəkildəki qutuya toxunub düzəldin.</li><li><b>Hamı kadra sığmırsa:</b> sinfi arxa küncdən, uzaqdan çəkin. Yenə sığmayanları və ya səhv sayı nəticə ekranındakı <b>−</b> / <b>+</b> düymələri ilə düzəldin. <b>📷 Kamera</b> düyməsi ilə geniş bucaqlı kameraya keçə bilərsiniz.</li><li>Kamerada <b>+ / −</b> düymələri və ya slayder ilə yaxınlaşıb uzaqlaşa bilərsiniz (iki barmaqla da olur).</li><li>Kamerada yaşıl qutular və <b>"Kadrda təxminən N nəfər"</b> yazısı canlı görünür. Sayı siyahıdakı sayla müqayisə edib telefonu elə yerləşdirin ki, hamı kadra düşsün.</li><li>Hamı kameraya sığsın deyə telefonu <b>üfüqi (yan)</b> tutun və sinfi arxa küncdən çəkin.</li><li><b>Qeyd et</b> düyməsinə basın. Sinif yaşıl olur, yoxlama tamamdır.</li></ol><div class="tip">Şəkil heç yerə göndərilmir, yalnız rəqəmlər qeyd olunur. Yoxlama hər gün 10:00 və 13:00 üçün ayrıca edilir.</div>`),
    D("3. Kamera işləmirsə",`<ul><li>Brauzer kameraya icazə istəyəndə <b>İcazə ver</b> seçin.</li><li>Kamera başqa tətbiqdə açıqdırsa, onu bağlayın.</li><li>Forma düzgün olan şagird qırmızı çıxırsa, <b>Tənzimləmələr</b>-də uyğunluq həddini azaldın.</li></ul>`),
    D("4. Təhsildən yayınanlar",`<ol><li>Alt menyuda <b>Təhsildən Yayınanlar</b> bölməsini açın.</li><li>Sinfi və tarixi seçin.</li><li>Dərsə gəlməyən şagirdin yanında <b>Üzrsüz</b>, <b>Xəstəlik</b> və ya <b>Üzrlü</b> düyməsinə basın. Avtomatik saxlanır. Düzəliş üçün <b>Gəlib</b> düyməsinə basın.</li><li>İstəsəniz görülən tədbiri yazın (məs. valideynlə danışıldı).</li><li>Aşağıdakı <b>Yayınanlar cədvəli</b>-ndə həmin gün yayınan bütün şagirdlər görünür. Sətrə toxunsanız şagirdin bütün tarixçəsi açılır.</li></ol>`),
    D("5. Şagird əlavə etmək və tarixçə",`<ul><li><b>Yeni şagird:</b> <b>+ Yeni şagird əlavə et</b> düyməsinə basın. Soyad, ad, ata adı, sinif, UTİS (rəqəm) və FİN (7 simvol) yazıb saxlayın.</li><li><b>Düzəliş və ya silmə:</b> şagird məlumatını yalnız idarə (administrator) dəyişə və ya silə bilər. Səhv olsa idarəyə müraciət edin.</li><li><b>Bərpa:</b> şagird dərsə qayıdıbsa, tarixçədə tarixi seçib <b>Bərpa olundu</b> düyməsinə basın.</li></ul>`),
